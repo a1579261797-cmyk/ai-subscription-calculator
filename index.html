@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 订阅比价计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f7; color: #1d1d1f; padding: 24px 16px 48px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  .sub { color: #6e6e73; font-size: 14px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+  .row:last-child { border-bottom: none; }
+  .name { font-weight: 600; font-size: 15px; }
+  .name small { display: block; font-weight: 400; color: #6e6e73; font-size: 12px; margin-top: 2px; }
+  .price-input { display: flex; align-items: center; gap: 4px; }
+  .price-input span { color: #6e6e73; font-size: 14px; }
+  input[type=number] { width: 92px; padding: 8px 10px; font-size: 15px; border: 1px solid #d2d2d7; border-radius: 8px; text-align: right; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #6e6e73; cursor: pointer; }
+  .result { background: #1d1d1f; color: #fff; border-radius: 14px; padding: 18px; }
+  .result h2 { font-size: 15px; color: #a1a1a6; font-weight: 500; margin-bottom: 6px; }
+  .result .big { font-size: 32px; font-weight: 700; }
+  .result .big small { font-size: 15px; font-weight: 400; color: #a1a1a6; }
+  .result p { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #d2d2d7; }
+  .cheapest { color: #30d158; font-weight: 700; }
+  .note { margin-top: 16px; font-size: 12px; color: #86868b; line-height: 1.6; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font-size: 15px; font-weight: 600; color: #fff; background: #0071e3; border: none; border-radius: 10px; cursor: pointer; }
+  button:active { background: #0077ed; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 订阅比价计算器</h1>
+  <p class="sub">填入各家月费，算出一年要花多少钱，哪家最便宜</p>
+
+  <div class="card" id="plans"></div>
+
+  <div class="card">
+    <label><input type="checkbox" id="yearlyDiscount" checked> 年付按 10 个月算（多数年付约等于 10 折）</label>
+  </div>
+
+  <div class="result">
+    <h2>勾选的方案一年总花费</h2>
+    <div class="big">¥<span id="totalYear">0</span> <small>/ 年</small></div>
+    <p id="summary"></p>
+  </div>
+
+  <button onclick="resetPrices()">恢复官方价</button>
+  <p class="note">价格为手动填写的示例价（官方月费），实际购买价以各平台为准。本工具不收集任何数据，所有计算均在浏览器本地完成。</p>
+</div>
+
+<script>
+const DEFAULTS = [
+  { id: 'chatgpt', name: 'ChatGPT Plus', desc: 'OpenAI · GPT 模型 + 工具', price: 148 },
+  { id: 'claude', name: 'Claude Pro', desc: 'Anthropic · Claude 模型', price: 145 },
+  { id: 'gemini', name: 'Google AI Pro', desc: 'Google · Gemini + Antigravity', price: 145 },
+  { id: 'grok', name: 'SuperGrok', desc: 'xAI · Grok + X Premium 功能', price: 218 },
+];
+
+function render() {
+  const box = document.getElementById('plans');
+  box.innerHTML = DEFAULTS.map(p => `
+    <div class="row">
+      <div class="name">${p.name}<small>${p.desc}</small></div>
+      <label style="gap:6px"><input type="checkbox" class="pick" data-id="${p.id}" checked>
+      <span class="price-input"><span>¥</span><input type="number" min="0" step="1" value="${p.price}" data-price="${p.id}"> /月</span></label>
+    </div>`).join('');
+  box.querySelectorAll('input').forEach(el => el.addEventListener('input', calc));
+  calc();
+}
+
+function calc() {
+  const yearly = document.getElementById('yearlyDiscount').checked;
+  let total = 0, cheapest = null;
+  document.querySelectorAll('.pick').forEach(cb => {
+    if (!cb.checked) return;
+    const price = +document.querySelector(`[data-price="${cb.dataset.id}"]`).value || 0;
+    const year = yearly ? price * 10 : price * 12;
+    total += year;
+    const plan = DEFAULTS.find(p => p.id === cb.dataset.id);
+    if (!cheapest || price < cheapest.price) cheapest = { ...plan, price };
+  });
+  document.getElementById('totalYear').textContent = total.toLocaleString();
+  document.getElementById('summary').innerHTML = cheapest
+    ? `单看月费最便宜的是 <span class="cheapest">${cheapest.name}</span>（¥${cheapest.price}/月）。勾选的方案${yearly ? '按年付折算' : '按 12 个月'}一年共 ¥${total.toLocaleString()}。`
+    : '请至少勾选一个方案。';
+}
+
+function resetPrices() {
+  document.querySelectorAll('[data-price]').forEach(inp => {
+    inp.value = DEFAULTS.find(p => p.id === inp.dataset.price).price;
+  });
+  calc();
+}
+
+document.getElementById('yearlyDiscount').addEventListener('change', calc);
+render();
+</script>
+</body>
+</html>
